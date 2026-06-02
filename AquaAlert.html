@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AquaAlert</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.0/dist/chart.umd.js" integrity="sha384-iU8HYtnGQ8Cy4zl7gbNMOhsDTTKX02BTXptVP/vqAWIaTfM7isw76iyZCsjL2eVi" crossorigin="anonymous"></script>
+<style>
+:root {
+  color-scheme: light;
+  --blue: #1b6ca8; --blue-dark: #0f4a78; --blue-light: #4a9fd4; --blue-pale: #d0eaf8;
+  --green: #27ae60; --red: #e74c3c; --yellow: #f39c12; --gray: #636e72;
+  --bg: #f0f4f8; --white: #ffffff; --card: #ffffff; --border: #dfe6ed;
+  --text: #1a2a3a; --text-light: #5a6a7a;
+  --shadow: 0 2px 12px rgba(0,0,0,0.10); --shadow-lg: 0 8px 32px rgba(0,0,0,0.13);
+  --radius: 16px; --radius-sm: 10px;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; }
+.phone { width: 390px; max-width: 100%; min-height: 780px; background: var(--white); border-radius: 40px; box-shadow: var(--shadow-lg), 0 0 0 10px #1a1a2e; overflow: hidden; position: relative; display: flex; flex-direction: column; }
+.status-bar { background: var(--blue-dark); color: white; display: flex; justify-content: space-between; align-items: center; padding: 10px 24px 6px; font-size: 12px; font-weight: 600; }
+.screen { display: none; flex-direction: column; flex: 1; overflow-y: auto; overflow-x: hidden; }
+.screen.active { display: flex; }
+.nav-bar { background: var(--white); border-top: 1px solid var(--border); display: flex; padding: 6px 0 10px; }
+.nav-item { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; cursor: pointer; transition: color 0.15s; color: var(--text-light); font-size: 10px; font-weight: 600; letter-spacing: 0.3px; background: none; border: none; }
+.nav-item.active { color: var(--blue); }
+.nav-icon { font-size: 22px; }
+.screen-header { background: linear-gradient(135deg, var(--blue-dark), var(--blue)); color: white; padding: 20px 20px 24px; position: relative; }
+.screen-header h2 { font-size: 20px; font-weight: 700; margin-bottom: 2px; }
+.screen-header p { font-size: 13px; opacity: 0.85; }
+.header-icon { font-size: 28px; position: absolute; right: 20px; top: 16px; }
+.card { background: var(--card); border-radius: var(--radius); padding: 16px; margin: 0 16px 12px; box-shadow: var(--shadow); }
+.card-title { font-size: 13px; font-weight: 700; color: var(--text-light); text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 10px; }
+.badge { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 20px; font-size: 12px; font-weight: 700; }
+.badge-ok { background: #e8f8f0; color: var(--green); }
+.badge-warn { background: #fef9e7; color: var(--yellow); }
+.badge-alert { background: #fde8e8; color: var(--red); }
+.badge-blue { background: var(--blue-pale); color: var(--blue); }
+#screen-login { background: linear-gradient(160deg, var(--blue-dark) 0%, var(--blue) 50%, var(--blue-light) 100%); justify-content: center; align-items: center; padding: 40px 28px; gap: 0; }
+.login-logo { font-size: 72px; margin-bottom: 8px; }
+.login-title { font-size: 34px; font-weight: 800; color: white; letter-spacing: -0.5px; }
+.login-sub { font-size: 15px; color: rgba(255,255,255,0.8); margin-bottom: 40px; }
+.input-field { width: 100%; background: rgba(255,255,255,0.18); border: 1.5px solid rgba(255,255,255,0.35); border-radius: var(--radius-sm); padding: 14px 16px; color: white; font-size: 15px; margin-bottom: 12px; outline: none; font-family: inherit; }
+.input-field::placeholder { color: rgba(255,255,255,0.6); }
+.btn-primary { width: 100%; background: white; color: var(--blue-dark); border: none; border-radius: var(--radius-sm); padding: 15px; font-size: 16px; font-weight: 700; cursor: pointer; margin-bottom: 12px; font-family: inherit; transition: opacity 0.15s; }
+.btn-primary:active { opacity: 0.85; }
+.btn-secondary { width: 100%; background: transparent; color: rgba(255,255,255,0.85); border: 1.5px solid rgba(255,255,255,0.45); border-radius: var(--radius-sm); padding: 14px; font-size: 15px; font-weight: 600; cursor: pointer; font-family: inherit; }
+.login-footer { margin-top: 24px; font-size: 12px; color: rgba(255,255,255,0.55); text-align: center; }
+.map-area { margin: 0 16px 12px; border-radius: var(--radius); overflow: hidden; position: relative; height: 200px; box-shadow: var(--shadow); }
+.map-svg { width: 100%; height: 100%; }
+.map-legend { position: absolute; bottom: 10px; left: 10px; background: rgba(255,255,255,0.93); border-radius: 8px; padding: 6px 10px; font-size: 11px; display: flex; gap: 10px; font-weight: 600; }
+.map-status-bar { margin: 0 16px 4px; background: var(--blue-pale); border-radius: var(--radius-sm); padding: 10px 14px; display: flex; align-items: center; justify-content: space-between; font-size: 13px; }
+.point-list { padding: 0 16px 12px; display: flex; flex-direction: column; gap: 10px; }
+.point-item { background: var(--card); border-radius: var(--radius-sm); padding: 14px 16px; display: flex; align-items: center; gap: 12px; box-shadow: var(--shadow); cursor: pointer; border: 1.5px solid transparent; }
+.point-icon { font-size: 28px; flex-shrink: 0; }
+.point-info { flex: 1; }
+.point-name { font-weight: 700; font-size: 14px; margin-bottom: 2px; }
+.point-loc { font-size: 12px; color: var(--text-light); }
+.point-chevron { color: var(--text-light); font-size: 18px; }
+.detail-header { background: linear-gradient(135deg, var(--blue-dark), var(--blue)); color: white; padding: 16px 20px 28px; }
+.detail-back { display: flex; align-items: center; gap: 6px; font-size: 14px; opacity: 0.85; cursor: pointer; margin-bottom: 12px; background: none; border: none; color: white; font-family: inherit; }
+.detail-point-name { font-size: 22px; font-weight: 800; margin-bottom: 4px; }
+.detail-point-loc { font-size: 13px; opacity: 0.8; margin-bottom: 12px; }
+.metrics-row { display: flex; gap: 10px; margin: 0 16px 12px; }
+.metric-card { flex: 1; background: var(--card); border-radius: var(--radius-sm); padding: 14px 10px; text-align: center; box-shadow: var(--shadow); }
+.metric-val { font-size: 22px; font-weight: 800; color: var(--blue); }
+.metric-label { font-size: 11px; color: var(--text-light); font-weight: 600; margin-top: 2px; }
+.metric-unit { font-size: 11px; color: var(--text-light); }
+.chart-wrap { margin: 0 16px 12px; background: var(--card); border-radius: var(--radius); padding: 14px; box-shadow: var(--shadow); }
+.chart-title { font-size: 12px; font-weight: 700; color: var(--text-light); text-transform: uppercase; letter-spacing: 0.7px; margin-bottom: 10px; }
+.btn-report { margin: 0 16px 16px; background: var(--red); color: white; border: none; border-radius: var(--radius-sm); padding: 15px; font-size: 15px; font-weight: 700; cursor: pointer; width: calc(100% - 32px); font-family: inherit; display: flex; align-items: center; justify-content: center; gap: 8px; }
+.report-types { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0 16px 12px; }
+.report-type { background: var(--card); border: 2px solid var(--border); border-radius: var(--radius-sm); padding: 16px 12px; text-align: center; cursor: pointer; font-family: inherit; }
+.report-type.selected { border-color: var(--blue); background: var(--blue-pale); }
+.report-type .rt-icon { font-size: 28px; margin-bottom: 6px; }
+.report-type .rt-label { font-size: 12px; font-weight: 700; color: var(--text); }
+.textarea-field { width: calc(100% - 32px); margin: 0 16px 12px; background: var(--card); border: 1.5px solid var(--border); border-radius: var(--radius-sm); padding: 14px; font-size: 14px; font-family: inherit; color: var(--text); resize: none; outline: none; min-height: 90px; box-shadow: var(--shadow); }
+.photo-area { margin: 0 16px 12px; background: var(--card); border: 2px dashed var(--border); border-radius: var(--radius-sm); padding: 20px; text-align: center; cursor: pointer; font-size: 13px; color: var(--text-light); box-shadow: var(--shadow); }
+.photo-area .pa-icon { font-size: 28px; margin-bottom: 6px; }
+.select-field { width: calc(100% - 32px); margin: 0 16px 12px; background: var(--card); border: 1.5px solid var(--border); border-radius: var(--radius-sm); padding: 14px; font-size: 14px; font-family: inherit; color: var(--text); outline: none; box-shadow: var(--shadow); }
+.alert-item { margin: 0 16px 10px; background: var(--card); border-radius: var(--radius-sm); padding: 14px 16px; box-shadow: var(--shadow); border-left: 4px solid; display: flex; gap: 12px; align-items: flex-start; }
+.alert-item.alert-red { border-color: var(--red); }
+.alert-item.alert-yellow { border-color: var(--yellow); }
+.alert-item.alert-green { border-color: var(--green); }
+.alert-icon { font-size: 22px; flex-shrink: 0; }
+.alert-body { flex: 1; }
+.alert-title { font-weight: 700; font-size: 14px; margin-bottom: 3px; }
+.alert-desc { font-size: 12px; color: var(--text-light); line-height: 1.4; }
+.alert-time { font-size: 11px; color: var(--text-light); margin-top: 4px; }
+.stats-row { display: flex; gap: 10px; margin: 0 16px 12px; }
+.stat-card { flex: 1; background: var(--card); border-radius: var(--radius-sm); padding: 14px 10px; text-align: center; box-shadow: var(--shadow); }
+.stat-val { font-size: 26px; font-weight: 800; }
+.stat-label { font-size: 11px; color: var(--text-light); font-weight: 600; margin-top: 2px; }
+.toast { position: fixed; bottom: 100px; left: 50%; transform: translateX(-50%) translateY(20px); background: #1a2a3a; color: white; padding: 12px 20px; border-radius: 24px; font-size: 13px; font-weight: 600; opacity: 0; transition: all 0.3s; white-space: nowrap; z-index: 999; pointer-events: none; }
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+.success-overlay { display: none; position: fixed; inset: 0; background: rgba(255,255,255,0.97); flex-direction: column; align-items: center; justify-content: center; z-index: 200; gap: 16px; }
+.success-overlay.show { display: flex; }
+.success-check { font-size: 80px; }
+.success-title { font-size: 24px; font-weight: 800; color: var(--green); }
+.success-msg { font-size: 14px; color: var(--text-light); text-align: center; max-width: 260px; }
+.section-pad { padding: 16px 16px 4px; font-size: 12px; font-weight: 700; color: var(--text-light); text-transform: uppercase; letter-spacing: 0.8px; }
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="status-bar">
+    <span id="clock">09:41</span>
+    <span>📶 🔋</span>
+  </div>
+
+  <!-- LOGIN -->
+  <div class="screen active" id="screen-login">
+    <div class="login-logo">💧</div>
+    <div class="login-title">AquaAlert</div>
+    <div class="login-sub">Sua água, monitorada pela comunidade</div>
+    <input class="input-field" type="email" placeholder="E-mail ou CPF">
+    <input class="input-field" type="password" placeholder="Senha">
+    <button class="btn-primary" onclick="doLogin()">Entrar</button>
+    <button class="btn-secondary" onclick="doLogin()">Cadastrar — é grátis</button>
+    <div class="login-footer">🔒 Funciona sem internet contínua · Sincroniza quando há conexão</div>
+  </div>
+
+  <!-- MAP -->
+  <div class="screen" id="screen-map">
+    <div class="screen-header">
+      <div class="header-icon">🗺️</div>
+      <h2>Mapa da Água</h2>
+      <p>Complexo da Maré · Rio de Janeiro</p>
+    </div>
+    <div class="map-area">
+      <svg class="map-svg" viewBox="0 0 370 200" xmlns="http://www.w3.org/2000/svg">
+        <rect width="370" height="200" fill="#e8f5e9"/>
+        <line x1="0" y1="60" x2="370" y2="60" stroke="#c8e6c9" stroke-width="12"/>
+        <line x1="0" y1="120" x2="370" y2="120" stroke="#c8e6c9" stroke-width="10"/>
+        <line x1="70" y1="0" x2="70" y2="200" stroke="#c8e6c9" stroke-width="8"/>
+        <line x1="180" y1="0" x2="180" y2="200" stroke="#c8e6c9" stroke-width="8"/>
+        <line x1="290" y1="0" x2="290" y2="200" stroke="#c8e6c9" stroke-width="8"/>
+        <rect x="80" y="10" width="90" height="44" rx="3" fill="#b9e0b9" opacity="0.6"/>
+        <rect x="190" y="10" width="90" height="44" rx="3" fill="#b9e0b9" opacity="0.6"/>
+        <rect x="80" y="70" width="90" height="44" rx="3" fill="#b9e0b9" opacity="0.6"/>
+        <rect x="190" y="70" width="90" height="44" rx="3" fill="#b9e0b9" opacity="0.6"/>
+        <rect x="10" y="130" width="50" height="50" rx="3" fill="#b9e0b9" opacity="0.6"/>
+        <rect x="80" y="130" width="90" height="50" rx="3" fill="#b9e0b9" opacity="0.6"/>
+        <rect x="190" y="130" width="90" height="50" rx="3" fill="#b9e0b9" opacity="0.6"/>
+        <circle cx="130" cy="32" r="11" fill="#27ae60" stroke="white" stroke-width="2.5"/>
+        <text x="130" y="37" text-anchor="middle" font-size="12">💧</text>
+        <circle cx="240" cy="95" r="11" fill="#f39c12" stroke="white" stroke-width="2.5"/>
+        <text x="240" y="100" text-anchor="middle" font-size="12">⚠️</text>
+        <circle cx="50" cy="155" r="11" fill="#27ae60" stroke="white" stroke-width="2.5"/>
+        <text x="50" y="160" text-anchor="middle" font-size="12">💧</text>
+        <circle cx="235" cy="155" r="11" fill="#e74c3c" stroke="white" stroke-width="2.5"/>
+        <text x="235" y="160" text-anchor="middle" font-size="12">🚫</text>
+        <circle cx="320" cy="40" r="11" fill="#27ae60" stroke="white" stroke-width="2.5"/>
+        <text x="320" y="45" text-anchor="middle" font-size="12">💧</text>
+        <circle cx="185" cy="90" r="7" fill="#1b6ca8" stroke="white" stroke-width="2"/>
+        <circle cx="185" cy="90" r="14" fill="#1b6ca8" opacity="0.2"/>
+      </svg>
+      <div class="map-legend">
+        <span>🟢 Bom</span><span>🟡 Alerta</span><span>🔴 Crítico</span><span>🔵 Você</span>
+      </div>
+    </div>
+    <div class="map-status-bar">
+      <span style="font-weight:700;color:var(--blue);">5 pontos monitorados</span>
+      <span class="badge badge-ok">✅ 3 OK</span>
+    </div>
+    <div class="section-pad">Pontos próximos</div>
+    <div class="point-list">
+      <div class="point-item" onclick="openDetail(0)">
+        <div class="point-icon">💧</div>
+        <div class="point-info">
+          <div class="point-name">Chafariz Rua A — Nova Holanda</div>
+          <div class="point-loc">📍 280 m · Atualizado há 12 min</div>
+          <div style="margin-top:5px;"><span class="badge badge-ok">✅ Bom</span></div>
+        </div>
+        <div class="point-chevron">›</div>
+      </div>
+      <div class="point-item" onclick="openDetail(1)">
+        <div class="point-icon">⚠️</div>
+        <div class="point-info">
+          <div class="point-name">Poço Comunitário — Rubens Vaz</div>
+          <div class="point-loc">📍 510 m · Atualizado há 1h</div>
+          <div style="margin-top:5px;"><span class="badge badge-warn">⚠️ Turbidez alta</span></div>
+        </div>
+        <div class="point-chevron">›</div>
+      </div>
+      <div class="point-item" onclick="openDetail(2)">
+        <div class="point-icon">🚫</div>
+        <div class="point-info">
+          <div class="point-name">Torneira Pública — Rua Principal</div>
+          <div class="point-loc">📍 630 m · Atualizado há 3h</div>
+          <div style="margin-top:5px;"><span class="badge badge-alert">🔴 Sem água</span></div>
+        </div>
+        <div class="point-chevron">›</div>
+      </div>
+      <div class="point-item" onclick="openDetail(3)">
+        <div class="point-icon">💧</div>
+        <div class="point-info">
+          <div class="point-name">Caixa d'Água — Conjunto A</div>
+          <div class="point-loc">📍 820 m · Atualizado há 5 min</div>
+          <div style="margin-top:5px;"><span class="badge badge-ok">✅ Bom</span></div>
+        </div>
+        <div class="point-chevron">›</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- DETAIL -->
+  <div class="screen" id="screen-detail">
+    <div class="detail-header">
+      <button class="detail-back" onclick="goBack()">‹ Voltar ao Mapa</button>
+      <div class="detail-point-name" id="detail-name">Chafariz Rua A</div>
+      <div class="detail-point-loc" id="detail-loc">📍 Nova Holanda · 280 m</div>
+      <span class="badge" id="detail-badge">✅ Bom</span>
+    </div>
+    <div style="height:12px;"></div>
+    <div class="metrics-row">
+      <div class="metric-card">
+        <div class="metric-val" id="detail-ph">7.2</div>
+        <div class="metric-unit">pH</div>
+        <div class="metric-label">Ideal: 6.5–8.5</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-val" id="detail-turb">3</div>
+        <div class="metric-unit">NTU</div>
+        <div class="metric-label">Turbidez</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-val" id="detail-avail">✅</div>
+        <div class="metric-unit">Água</div>
+        <div class="metric-label" id="detail-avail-label">Disponível</div>
+      </div>
+    </div>
+    <div class="chart-wrap">
+      <div class="chart-title">📈 pH nas últimas 24 horas</div>
+      <canvas id="phChart" height="100"></canvas>
+    </div>
+    <div class="card">
+      <div class="card-title">ℹ️ Informações do ponto</div>
+      <div style="font-size:13px;color:var(--text-light);display:flex;flex-direction:column;gap:7px;">
+        <div>🕐 <b>Última leitura:</b> <span id="detail-lastread">há 12 minutos</span></div>
+        <div>👥 <b>Reportes recentes:</b> <span id="detail-reports">0 reportes esta semana</span></div>
+        <div>🛡️ <b>Responsável:</b> CEDAE / Prefeitura RJ</div>
+        <div>📡 <b>Sensor:</b> Online · Bateria 84%</div>
+      </div>
+    </div>
+    <button class="btn-report" onclick="goToReport()">📝 Reportar Problema neste Ponto</button>
+  </div>
+
+  <!-- REPORT -->
+  <div class="screen" id="screen-report">
+    <div class="screen-header">
+      <div class="header-icon">📝</div>
+      <h2>Reportar Problema</h2>
+      <p>Ajude sua comunidade informando</p>
+    </div>
+    <div class="section-pad">Selecione o ponto</div>
+    <select class="select-field" id="report-point">
+      <option>Chafariz Rua A — Nova Holanda</option>
+      <option>Poço Comunitário — Rubens Vaz</option>
+      <option>Torneira Pública — Rua Principal</option>
+      <option>Caixa d'Água — Conjunto A</option>
+      <option>Outro ponto</option>
+    </select>
+    <div class="section-pad">Tipo do problema</div>
+    <div class="report-types">
+      <button class="report-type selected" onclick="selectType(this)"><div class="rt-icon">🌫️</div><div class="rt-label">Água turva</div></button>
+      <button class="report-type" onclick="selectType(this)"><div class="rt-icon">🤢</div><div class="rt-label">Cheiro/Gosto ruim</div></button>
+      <button class="report-type" onclick="selectType(this)"><div class="rt-icon">🚫</div><div class="rt-label">Sem água</div></button>
+      <button class="report-type" onclick="selectType(this)"><div class="rt-icon">🔧</div><div class="rt-label">Vazamento</div></button>
+    </div>
+    <div class="section-pad">Gravidade</div>
+    <select class="select-field">
+      <option>🟡 Moderado — precisa de atenção</option>
+      <option>🔴 Crítico — urgente!</option>
+      <option>🟢 Leve — só informando</option>
+    </select>
+    <div class="section-pad">Descrição (opcional)</div>
+    <textarea class="textarea-field" placeholder="Descreva o problema com mais detalhes..."></textarea>
+    <div class="photo-area" onclick="showToast('📷 Câmera abriria no app real')">
+      <div class="pa-icon">📷</div>
+      <div>Adicionar foto como evidência</div>
+      <div style="font-size:11px;margin-top:3px;">Toque para tirar foto ou escolher da galeria</div>
+    </div>
+    <button class="btn-primary" style="margin:0 16px 20px;width:calc(100% - 32px);background:var(--blue);color:white;" onclick="submitReport()">✔ Enviar Reporte</button>
+  </div>
+
+  <!-- ALERTS -->
+  <div class="screen" id="screen-alerts">
+    <div class="screen-header">
+      <div class="header-icon">🔔</div>
+      <h2>Alertas & Notificações</h2>
+      <p>Atualizações da sua região</p>
+    </div>
+    <div style="height:12px;"></div>
+    <div class="alert-item alert-red">
+      <div class="alert-icon">🚨</div>
+      <div class="alert-body">
+        <div class="alert-title">Água indisponível — Torneira Rua Principal</div>
+        <div class="alert-desc">Abastecimento suspenso por manutenção na rede. Previsão de retorno: 18h.</div>
+        <div class="alert-time">🕒 Há 3 horas · CEDAE</div>
+      </div>
+    </div>
+    <div class="alert-item alert-yellow">
+      <div class="alert-icon">⚠️</div>
+      <div class="alert-body">
+        <div class="alert-title">Turbidez elevada — Poço Rubens Vaz</div>
+        <div class="alert-desc">Turbidez medida em 28 NTU (limite: 5 NTU). Evite consumo direto. Equipe em campo.</div>
+        <div class="alert-time">🕒 Há 1 hora · Sensor automático</div>
+      </div>
+    </div>
+    <div class="alert-item alert-green">
+      <div class="alert-icon">✅</div>
+      <div class="alert-body">
+        <div class="alert-title">Normalizado — Caixa d'Água Conjunto A</div>
+        <div class="alert-desc">Qualidade restabelecida após limpeza. pH: 7.1, Turbidez: 2 NTU. Água própria para consumo.</div>
+        <div class="alert-time">🕒 Há 5 horas · Equipe CEDAE</div>
+      </div>
+    </div>
+    <div class="alert-item alert-yellow">
+      <div class="alert-icon">📝</div>
+      <div class="alert-body">
+        <div class="alert-title">Reporte confirmado pela prefeitura</div>
+        <div class="alert-desc">Seu reporte de "vazamento na Rua B" foi recebido. Protocolo #2024-1142.</div>
+        <div class="alert-time">🕒 Ontem, 14h32 · Prefeitura RJ</div>
+      </div>
+    </div>
+    <div class="alert-item alert-green">
+      <div class="alert-icon">💧</div>
+      <div class="alert-body">
+        <div class="alert-title">Chafariz Rua A — Dentro do normal</div>
+        <div class="alert-desc">Leitura das 09h: pH 7.2, Turbidez 3 NTU. Todos os parâmetros dentro do padrão CONAMA.</div>
+        <div class="alert-time">🕒 Hoje, 09h00 · Sensor automático</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- DASHBOARD -->
+  <div class="screen" id="screen-dash">
+    <div class="screen-header">
+      <div class="header-icon">📊</div>
+      <h2>Painel Comunitário</h2>
+      <p>Resumo da qualidade da água</p>
+    </div>
+    <div style="height:12px;"></div>
+    <div class="stats-row">
+      <div class="stat-card"><div class="stat-val" style="color:var(--green);">3</div><div class="stat-label">Pontos OK</div></div>
+      <div class="stat-card"><div class="stat-val" style="color:var(--yellow);">1</div><div class="stat-label">Em alerta</div></div>
+      <div class="stat-card"><div class="stat-val" style="color:var(--red);">1</div><div class="stat-label">Crítico</div></div>
+    </div>
+    <div class="chart-wrap">
+      <div class="chart-title">📊 Qualidade média semanal — pH</div>
+      <canvas id="weekChart" height="110"></canvas>
+    </div>
+    <div class="chart-wrap">
+      <div class="chart-title">📋 Reportes por tipo (este mês)</div>
+      <canvas id="donutChart" height="130"></canvas>
+    </div>
+    <div class="card" style="margin-bottom:16px;">
+      <div class="card-title">🏆 Contribuição da comunidade</div>
+      <div style="font-size:13px;color:var(--text-light);display:flex;flex-direction:column;gap:8px;margin-top:4px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;"><span>Reportes enviados este mês</span><span class="badge badge-blue">47</span></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;"><span>Problemas resolvidos</span><span class="badge badge-ok">31</span></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;"><span>Famílias beneficiadas</span><span class="badge badge-blue">~1.200</span></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;"><span>Dias sem alerta crítico</span><span class="badge badge-ok">🔥 8 dias</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- NAV -->
+  <div class="nav-bar" id="main-nav" style="display:none;">
+    <button class="nav-item active" onclick="goScreen('map',this)"><span class="nav-icon">🗺️</span>Mapa</button>
+    <button class="nav-item" onclick="goScreen('alerts',this)"><span class="nav-icon">🔔</span>Alertas</button>
+    <button class="nav-item" onclick="goScreen('report',this)"><span class="nav-icon">📝</span>Reportar</button>
+    <button class="nav-item" onclick="goScreen('dash',this)"><span class="nav-icon">📊</span>Painel</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<div class="success-overlay" id="success-overlay">
+  <div class="success-check">✅</div>
+  <div class="success-title">Reporte Enviado!</div>
+  <div class="success-msg">Obrigado pela contribuição. A prefeitura foi notificada. Protocolo gerado automaticamente.</div>
+  <button class="btn-primary" style="width:200px;margin-top:16px;background:var(--blue);color:white;" onclick="closeSuccess()">Voltar ao Mapa</button>
+</div>
+
+<script>
+const points = [
+  { name:'Chafariz Rua A — Nova Holanda', loc:'📍 Nova Holanda · 280 m', status:'ok', badge:'✅ Bom', ph:'7.2', turb:'3', avail:'✅', availLabel:'Disponível 24h', lastRead:'há 12 minutos', reports:'0 reportes esta semana' },
+  { name:'Poço Comunitário — Rubens Vaz', loc:'📍 Bairro Rubens Vaz · 510 m', status:'warn', badge:'⚠️ Turbidez alta', ph:'7.0', turb:'28', avail:'⚠️', availLabel:'Disponível c/ ressalva', lastRead:'há 1 hora', reports:'3 reportes esta semana' },
+  { name:'Torneira Pública — Rua Principal', loc:'📍 Rua Principal · 630 m', status:'alert', badge:'🔴 Sem água', ph:'—', turb:'—', avail:'🚫', availLabel:'Indisponível', lastRead:'há 3 horas', reports:'12 reportes esta semana' },
+  { name:"Caixa d'Água — Conjunto A", loc:'📍 Conjunto A · 820 m', status:'ok', badge:'✅ Bom', ph:'7.1', turb:'2', avail:'✅', availLabel:'Disponível 24h', lastRead:'há 5 minutos', reports:'1 reporte esta semana' },
+];
+let currentPoint=0, phChart, weekChart, donutChart;
+
+function updateClock(){const n=new Date();document.getElementById('clock').textContent=n.getHours().toString().padStart(2,'0')+':'+n.getMinutes().toString().padStart(2,'0');}
+updateClock();setInterval(updateClock,30000);
+
+function doLogin(){
+  document.getElementById('screen-login').classList.remove('active');
+  document.getElementById('screen-map').classList.add('active');
+  document.getElementById('main-nav').style.display='flex';
+}
+
+function goScreen(name,btn){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById('screen-'+name).classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  if(btn)btn.classList.add('active');
+  if(name==='dash')setTimeout(buildDashCharts,100);
+}
+
+function openDetail(idx){
+  currentPoint=idx;
+  const p=points[idx];
+  document.getElementById('detail-name').textContent=p.name;
+  document.getElementById('detail-loc').textContent=p.loc;
+  const b=document.getElementById('detail-badge');
+  b.textContent=p.badge;
+  b.className='badge '+(p.status==='ok'?'badge-ok':p.status==='warn'?'badge-warn':'badge-alert');
+  document.getElementById('detail-ph').textContent=p.ph;
+  document.getElementById('detail-turb').textContent=p.turb;
+  document.getElementById('detail-avail').textContent=p.avail;
+  document.getElementById('detail-avail-label').textContent=p.availLabel;
+  document.getElementById('detail-lastread').textContent=p.lastRead;
+  document.getElementById('detail-reports').textContent=p.reports;
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById('screen-detail').classList.add('active');
+  setTimeout(buildPhChart,100);
+}
+
+function goBack(){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById('screen-map').classList.add('active');
+}
+
+function goToReport(){
+  const p=points[currentPoint];
+  document.getElementById('report-point').value=p.name;
+  goScreen('report',document.querySelectorAll('.nav-item')[2]);
+}
+
+function selectType(el){
+  document.querySelectorAll('.report-type').forEach(t=>t.classList.remove('selected'));
+  el.classList.add('selected');
+}
+
+function submitReport(){document.getElementById('success-overlay').classList.add('show');}
+function closeSuccess(){document.getElementById('success-overlay').classList.remove('show');goScreen('map',document.querySelectorAll('.nav-item')[0]);}
+
+function showToast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2500);}
+
+function buildPhChart(){
+  const ctx=document.getElementById('phChart');
+  if(!ctx)return;
+  if(phChart)phChart.destroy();
+  const base=parseFloat(points[currentPoint].ph)||7.0;
+  const data=['00h','03h','06h','09h','12h','15h','18h','21h','Agr'].map(()=>+(base+(Math.random()-0.5)*0.4).toFixed(2));
+  phChart=new Chart(ctx,{type:'line',data:{labels:['00h','03h','06h','09h','12h','15h','18h','21h','Agr'],datasets:[{label:'pH',data,borderColor:'#1b6ca8',backgroundColor:'rgba(27,108,168,0.10)',fill:true,tension:0.4,pointRadius:3,borderWidth:2}]},options:{responsive:true,plugins:{legend:{display:false}},scales:{y:{min:6.0,max:9.0,grid:{color:'#f0f0f0'},ticks:{font:{size:10}}},x:{grid:{display:false},ticks:{font:{size:10}}}}}});
+}
+
+function buildDashCharts(){
+  const wctx=document.getElementById('weekChart');
+  if(wctx&&!weekChart){
+    weekChart=new Chart(wctx,{type:'bar',data:{labels:['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'],datasets:[{label:'pH médio',data:[7.1,7.3,6.9,7.2,7.4,7.1,7.2],backgroundColor:'rgba(27,108,168,0.75)',borderRadius:6}]},options:{responsive:true,plugins:{legend:{display:false}},scales:{y:{min:6.0,max:8.5,grid:{color:'#f0f0f0'},ticks:{font:{size:10}}},x:{grid:{display:false},ticks:{font:{size:10}}}}}});
+  }
+  const dctx=document.getElementById('donutChart');
+  if(dctx&&!donutChart){
+    donutChart=new Chart(dctx,{type:'doughnut',data:{labels:['Água turva','Sem água','Cheiro/Gosto','Vazamento','Outros'],datasets:[{data:[18,12,8,6,3],backgroundColor:['#4a9fd4','#e74c3c','#f39c12','#27ae60','#9b59b6'],borderWidth:2,borderColor:'#fff'}]},options:{responsive:true,plugins:{legend:{position:'right',labels:{font:{size:11},padding:10}}}}});
+  }
+}
+</script>
+</body>
+</html>
